@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open-Form Geometric Style Transfer</title>
+<meta name="description" content="Project page for Open-Form Geometric Style Transfer: learn a geometric design language from a handful of example shapes, then render any new sketch in that style.">
+<meta property="og:title" content="Open-Form Geometric Style Transfer">
+<meta property="og:description" content="Project page for Open-Form Geometric Style Transfer: learn a geometric design language from a handful of example shapes, then render any new sketch in that style.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="img/favicon.png"><link rel="apple-touch-icon" href="img/favicon-180.png">
+<style>html{-webkit-text-size-adjust:100%}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<meta name="description" content="A geometric style learned from one family of shapes, applied to structural sketches from entirely different families.">
+<style>
+/* Layout: one quiet reading column on a cream ground; white figure cards carry all the colour.
+   Cobalt always means geometry (sketch, UGL, frozen); orange always means style (refs, result, Style LoRA). */
+:root{
+  --ground:#ffffff; --ground-2:#f3f1ec; --figure:#ffffff;
+  --ink:#141318; --ink-muted:#5e5950; --hairline:#e2ded5;
+  --style:#f28a14; --style-ink:#9c4d00; --style-soft:#fbe2c4;
+  --geometry:#2f5be6; --geometry-ink:#2446c2; --geometry-soft:#dbe3fb;
+  --on-accent:#141318; --on-geometry:#f3efe6; --flag:#d32626;
+  --style-tint:#fdf3e4; --geo-tint:#edf1fd;
+  --sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --serif:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:Menlo,Consolas,"Courier New",monospace;
+  --s1:8px; --s2:16px; --s3:24px; --s4:32px; --s6:48px; --s8:64px; --s12:96px;
+  --r-sm:8px; --r-md:16px; --r-pill:999px;
+}
+/* single white look by choice: the paper's figures are drawn on white, so the page stays white in every viewer theme */
+
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.wrap{max-width:1120px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section{padding-block:var(--s8)}
+section + section{border-top:1px solid var(--hairline)}
+img{display:block;height:auto}
+a{color:inherit}
+p{margin:0}
+.prose{max-width:65ch;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
+.muted{color:var(--ink-muted)}
+.geo{color:var(--geometry-ink)} .sty{color:var(--style-ink)}
+b,strong{font-weight:700}
+
+.kicker,.label{font-family:var(--mono);font-size:12px;line-height:1.2;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted);margin:0}
+.label{letter-spacing:.06em;text-transform:lowercase}
+.kicker{color:var(--geometry-ink)}
+h1{font-size:clamp(2.5rem,7vw,4.75rem);line-height:.98;letter-spacing:-.02em;font-weight:700;margin:var(--s3) 0 0;text-wrap:balance}
+h2{font-size:clamp(1.7rem,3.6vw,2.6rem);line-height:1.06;letter-spacing:-.01em;font-weight:700;margin:var(--s3) 0 0;text-wrap:balance;max-width:22ch}
+h3{font-size:1.25rem;line-height:1.2;font-weight:700;margin:0}
+.lead{font-size:clamp(1.15rem,1.9vw,1.4rem);line-height:1.3;max-width:44ch;margin-top:var(--s3);text-wrap:pretty}
+.head{margin-bottom:var(--s6)}
+
+:focus-visible{outline:3px solid var(--geometry);outline-offset:2px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+
+/* header */
+header{padding-block:var(--s12) var(--s8)}
+.authors{display:flex;flex-wrap:wrap;gap:6px var(--s3);margin-top:var(--s4);font-size:1.15rem}
+.authors sup,.affil sup{font-size:.65em;color:var(--ink-muted);margin-left:1px}
+.affil{display:flex;flex-wrap:wrap;gap:4px var(--s3);margin-top:var(--s1);color:var(--ink-muted);font-size:.95rem}
+.actions{display:flex;flex-wrap:wrap;gap:var(--s2) 12px;margin-top:var(--s4)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 20px;border-radius:var(--r-pill);
+  border:1.5px solid var(--ink);text-decoration:none;font-weight:700;font-size:.95rem}
+.btn.primary{background:var(--geometry);border-color:var(--geometry);color:#fff}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:hover{background:var(--ink);color:var(--ground)}
+.btn.primary:hover{background:var(--style);border-color:var(--style);color:var(--on-accent)}
+.btn.soon{border-style:dashed;border-color:var(--ink-muted);color:var(--ink-muted);font-weight:400;cursor:default}
+.btn.soon:hover{background:none;color:var(--ink-muted)}
+.btn.soon span{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+
+/* figure cards */
+.fig{margin:0;background:var(--figure);border:1px solid var(--hairline);border-radius:var(--r-sm);padding:clamp(10px,2vw,24px)}
+.fig img{width:100%}
+.scrollx{overflow-x:auto}
+.scrollx.wide img{min-width:720px}
+figcaption,.cap{font-size:.92rem;color:var(--ink-muted);max-width:75ch;margin-top:var(--s2);line-height:1.45}
+.fig figcaption{color:#5e5950}
+
+/* tiles */
+.tile{background:#fff;border:1px solid var(--hairline);display:block;width:100%;aspect-ratio:1;object-fit:contain}
+
+/* explorer */
+.panel{border-radius:var(--r-md);padding:var(--s3)}
+.panel.s{background:var(--style-tint)} .panel.g{background:var(--geo-tint);margin-top:var(--s2)}
+.rowlab{display:flex;justify-content:space-between;gap:var(--s2);align-items:baseline;margin-bottom:12px}
+.rowlab b{font-family:var(--sans);font-size:1.05rem;letter-spacing:0;text-transform:none}
+.picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.chip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:5px;border:2px solid transparent;border-radius:var(--r-sm);background:#fff;box-shadow:0 0 0 1px var(--hairline)}
+.chip img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff}
+.chip[aria-pressed="true"]{border-color:var(--style);box-shadow:0 0 0 2px var(--style)}
+.chip:hover{border-color:var(--style)}
+.strip{display:flex;flex-wrap:wrap;gap:10px}
+.pair{flex:0 0 84px;padding:4px;border:2px solid transparent;border-radius:var(--r-sm);background:#fff;box-shadow:0 0 0 1px var(--hairline)}
+.pair img{width:100%;aspect-ratio:1;object-fit:contain}
+.pair[aria-pressed="true"]{border-color:var(--geometry);box-shadow:0 0 0 2px var(--geometry)}
+.pair:hover{border-color:var(--geometry)}
+.stage{display:grid;grid-template-columns:minmax(0,176px) 56px minmax(0,176px);gap:var(--s3);align-items:end;justify-content:center;margin-top:var(--s4)}
+.stage .label{margin-bottom:var(--s1)}
+.arrow{align-self:center;color:var(--ink);width:100%;margin-top:20px}
+.sk-tile{border:2px solid var(--geometry)}
+.res-tile{border:2px solid var(--style)}
+@media (max-width:820px){ .picker{grid-template-columns:repeat(2,minmax(0,1fr))} .stage{grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:var(--s1)} .pair{flex-basis:64px} .panel{padding:var(--s2)} }
+
+/* segmented control + tabs */
+.seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink);border-radius:var(--r-pill);padding:3px;gap:3px;max-width:100%}
+.seg button{min-height:38px;padding:0 18px;border-radius:var(--r-pill);font-weight:700;font-size:.95rem}
+.seg button[aria-selected="true"],.seg button[aria-pressed="true"]{background:var(--ink);color:var(--ground)}
+.seg button:hover:not([aria-selected="true"]):not([aria-pressed="true"]){background:var(--ground-2)}
+
+/* ablation */
+.abl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:var(--s6);align-items:start;margin-top:var(--s4)}
+.abl-grid{display:grid;gap:var(--s2);background:var(--figure);border:1px solid var(--hairline);border-radius:var(--r-sm);padding:clamp(10px,2vw,24px)}
+.abl-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(8px,2vw,24px);align-items:center}
+.abl-refs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border:1px dashed #8a857c;padding:4px}
+.abl-refs img,.abl-pair img{width:100%;aspect-ratio:1;object-fit:contain}
+.abl-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.out{position:relative;aspect-ratio:1}
+.out img{position:absolute;inset:0;height:100%;opacity:0}
+.out .box{position:absolute;border:2px solid var(--flag);opacity:0;pointer-events:none}
+[data-v="e1"] .v-e1,[data-v="e5a"] .v-e5a,[data-v="ours"] .v-ours{opacity:1}
+.abl-heads{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:#5e5950}
+.note{border-top:3px solid var(--ink);padding-top:var(--s2);display:grid;gap:var(--s2)}
+.score{font-size:3.4rem;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+[data-v="ours"] .score{color:var(--style-ink)}
+@media (max-width:900px){ .abl{grid-template-columns:minmax(0,1fr);gap:var(--s3)} }
+
+/* method */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3);margin-top:var(--s4)}
+.step{border-radius:var(--r-md);padding:var(--s3);display:grid;gap:12px;align-content:start;background:var(--ground-2)}
+.step.g{background:var(--geometry-soft)} .step.s{background:var(--style-soft)}
+.step p{font-size:.97rem;line-height:1.5}
+.tag{justify-self:start;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding:5px 10px;border-radius:var(--r-pill);border:1px solid currentColor}
+.step.g .tag{color:var(--geometry-ink)} .step.s .tag{color:var(--style-ink)} .step .tag{color:var(--ink-muted)}
+.split{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:var(--s6);align-items:center;margin-top:var(--s6)}
+@media (max-width:900px){ .steps{grid-template-columns:minmax(0,1fr)} .split{grid-template-columns:minmax(0,1fr);gap:var(--s3)} }
+
+/* tables */
+.tablewrap{overflow-x:auto;margin-top:var(--s3)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--hairline)}
+th:first-child,td:first-child{text-align:left}
+thead th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;font-weight:400;color:var(--ink-muted);vertical-align:bottom}
+thead tr.grp th{text-align:center;border-bottom:0;padding-bottom:2px;color:var(--ink)}
+tr.sep td{border-top:2px solid var(--ink)}
+tr.ours td{background:var(--style-soft);font-weight:700}
+.study td.bar{min-width:150px;text-align:left}
+.meter{display:grid;grid-template-columns:minmax(60px,1fr) 5ch;gap:10px;align-items:center}
+.meter i{display:block;height:12px;background:var(--ground-2);position:relative}
+.meter i::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--style)}
+.meter i::after{content:"";position:absolute;top:-4px;bottom:-4px;left:50%;border-left:1px dashed var(--ink-muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s8);margin-top:var(--s8)}
+
+/* guidance */
+.guide{display:grid;grid-template-columns:minmax(0,260px) minmax(0,160px) minmax(0,1fr);gap:var(--s6);align-items:start;margin-top:var(--s4)}
+.gmap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.gmap button{padding:0;border:3px solid transparent;line-height:0}
+.gmap img{width:100%}
+.gmap button[aria-pressed="true"]{border-color:var(--ink)}
+.gbig{width:100%;max-width:240px;border:1px solid var(--hairline)}
+.slider{display:grid;gap:6px}
+.slider + .slider{margin-top:var(--s3)}
+.slider .top{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2);font-weight:700}
+.slider output{font-family:var(--mono);font-size:13px;font-weight:400}
+input[type=range]{width:100%;margin:0;height:28px}
+#gI{accent-color:var(--geometry)} #gT{accent-color:var(--style)}
+.ginputs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:var(--s3)}
+.ginputs img{width:100%;border:1px solid var(--hairline)}
+@media (max-width:980px){ .guide{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s3)} .guide .gtext{grid-column:1/-1} }
+@media (max-width:560px){ .guide{grid-template-columns:minmax(0,1fr)} }
+
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s6);margin-top:var(--s4)}
+
+/* bibtex */
+pre{margin:0;font-family:var(--mono);font-size:13px;line-height:1.6;background:var(--ground-2);padding:var(--s3);border-radius:var(--r-sm);overflow-x:auto}
+.bib{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);justify-items:start;margin-top:var(--s4)}
+.bib pre{width:100%}
+footer{padding-block:var(--s6);border-top:1px solid var(--hairline);color:var(--ink-muted);font-size:.9rem}
+@media (prefers-reduced-motion:no-preference){ .out img,.out .box{transition:opacity .18s} }
+
+/* final palette: teal for geometry and titles, plum for style */
+:root{--geometry:#0f7c80;--geometry-ink:#0b6266;--geo-tint:#e9f5f4;--geometry-soft:#d3ebe9;--style:#a42a86;--style-ink:#8a2171;--style-tint:#f9eff6;--style-soft:#f3dfee;--ground-2:#f1f5f4;--hairline:#dbe5e3;--wash:#f4f9f8}
+h2{color:var(--ink)}
+:root section + section{border-top:0}
+:root #explore,:root #control,:root #bibtex{background:var(--wash)}
+:root footer{border-top:0}
+
+
+/* centred editorial layout: serif display, one sticky nav, a white demo card */
+body{font-size:16.5px;line-height:1.65}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:16;background:var(--ground)}
+.topnav{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--ground);border-bottom:1px solid var(--hairline)}
+.topnav .wrap{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);min-height:52px;max-width:none;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.topnav a{text-decoration:none;font-size:14px;color:var(--ink-muted);white-space:nowrap}
+.topnav a:hover{color:var(--ink)}
+.topnav .mark{font-weight:700;color:var(--ink);font-size:15px}
+.navlinks{display:flex;gap:22px;overflow-x:auto;min-width:0}
+@media (max-width:640px){ .navlinks{display:none} }
+section,header{scroll-margin-top:60px}
+section{padding-block:88px}
+h1,h2,h3{font-family:var(--serif);font-weight:700}
+h1{font-size:clamp(2.2rem,5.2vw,3.8rem);line-height:1.07;letter-spacing:-.02em;max-width:940px;margin-inline:auto}
+h2{font-size:clamp(1.8rem,3.4vw,2.8rem);line-height:1.12;letter-spacing:-.015em;max-width:24ch;margin-inline:auto}
+.kicker{font-family:var(--sans);font-weight:700;font-size:12.5px;letter-spacing:.14em;color:var(--geometry-ink)}
+.label{font-family:var(--sans);font-weight:600;letter-spacing:.02em}
+.head{text-align:center}
+.head .lead{margin-inline:auto;font-size:1.08rem;line-height:1.6;color:var(--ink-muted);max-width:90ch}
+header{text-align:center;padding-block:var(--s8) var(--s6)}
+.authors,.affil,.actions{justify-content:center}
+.authors{font-weight:600;color:var(--geometry-ink);font-size:1.05rem;margin-top:var(--s3)}
+.authors sup{color:var(--ink-muted)}
+.authors a{color:inherit;text-decoration:none;border-bottom:1.5px solid var(--geometry-soft)}
+.authors a:hover,.authors a:focus-visible{border-bottom-color:var(--geometry)}
+.actions{margin-top:var(--s3)}
+.btn{border-width:1px;border-color:var(--hairline);font-weight:600;background:var(--figure)}
+.btn.primary,.btn:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:var(--geometry);border-color:var(--geometry);color:#fff}
+.btn.soon,.btn.soon:hover{border-style:solid;background:var(--ground-2);border-color:var(--hairline);color:var(--ink-muted)}
+.btn.soon span{font-family:var(--sans);font-size:inherit;letter-spacing:0;text-transform:none}
+.kicker.tldr{margin-top:var(--s6)}
+header .lead{font-family:var(--serif);font-weight:600;font-size:clamp(1.15rem,2vw,1.42rem);line-height:1.45;max-width:44ch;margin:12px auto 0}
+#teaser{padding-top:0}
+.fig{border-radius:14px;box-shadow:0 14px 40px rgba(20,19,24,.06)}
+.cap{margin-inline:auto;text-align:center;max-width:none}
+.demo{background:var(--figure);border:1px solid var(--hairline);border-radius:20px;box-shadow:0 18px 50px rgba(20,19,24,.08);padding:clamp(12px,2.4vw,28px);max-width:980px;margin-inline:auto}
+.demo .stage{margin-bottom:var(--s1)}
+.prose{margin-inline:auto;max-width:68ch}
+.guide{max-width:980px;margin-inline:auto}
+#bibtex{text-align:center}
+.bib{max-width:820px;margin-inline:auto;justify-items:center}
+.bib pre{text-align:left;background:#1d1b22;color:#f1eef4;border-radius:14px}
+footer{text-align:center}
+
+/* split hero: text left, animation right; then TL;DR, abstract, teaser */
+header{text-align:left;padding-block:var(--s6)}
+header .wrap{max-width:1800px}
+.hero{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--s4);align-items:start}
+.hero .kicker{margin-top:0;line-height:1}
+.hero h1{margin:12px 0 0;font-size:clamp(2rem,3vw,2.85rem);max-width:none}
+.hero h1 em{font-style:normal;color:var(--geometry-ink)}
+.titlerow{display:flex;align-items:center;gap:16px;margin-top:12px}
+.titlerow h1{margin:0}
+.logo{width:clamp(60px,6.4vw,88px);height:auto;flex:none}
+.hero .authors,.hero .affil,.hero .actions{justify-content:flex-start}
+.hero-media{margin:0;background:#fff;border:1px solid var(--hairline);border-radius:10px;box-shadow:0 18px 48px rgba(20,19,24,.12);overflow:hidden}
+.hero-media img{width:100%}
+.actions .brk{flex-basis:100%;height:0}
+.btn .blogo{flex:none;display:block}
+@media (min-width:1001px){
+  .hero .nb{white-space:nowrap}
+  .hero .authors{flex-wrap:nowrap;white-space:nowrap}
+  .hero .actions{flex-wrap:nowrap;white-space:nowrap}
+  .hero .authors{gap:12px;font-size:.93rem}
+  .hero .actions{gap:8px}
+  .hero .btn{min-height:38px;padding:0 12px;font-size:.86rem;gap:7px}
+}
+@media (max-width:1000px){ .hero{grid-template-columns:minmax(0,1fr);gap:var(--s4)} }
+.tldr-sec{padding-block:var(--s3) var(--s4)}
+.tldrbox{max-width:800px;margin-inline:auto;background:var(--geo-tint);border-left:4px solid var(--geometry);border-radius:10px;padding:var(--s3) var(--s4);text-align:center}
+.tldrbox h2{font-size:1.15rem;letter-spacing:0;margin:0 0 8px;max-width:none}
+.tldrbox p{font-family:var(--sans);font-style:italic;font-weight:600;font-size:clamp(1.05rem,1.7vw,1.25rem);line-height:1.5}
+#abstract{border-top:0;padding-block:var(--s6)}
+#abstract{text-align:center}
+#abstract h2{font-size:clamp(1.5rem,2.6vw,2rem)}
+.abs{max-width:820px;margin:var(--s3) auto 0;text-align:justify;hyphens:auto;font-size:1rem;line-height:1.6}
+#teaser{border-top:0;padding-block:0 44px}
+.gin{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:var(--s3);padding-top:var(--s2);border-top:1px solid var(--ink-muted)}
+.gin-sk{grid-column:1;padding:0 3px}
+.gin-refs{grid-column:2 / span 3;position:relative}
+.gin-refs::before{content:"";position:absolute;left:-2.5px;top:0;bottom:0;border-left:1px solid var(--ink-muted)}
+.gin-refs>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0 3px}
+.gin-refs>div img{margin:0}
+.gin .label{margin:0 3px 6px;font-size:13px}
+.gin-refs .label{margin-left:9px}
+.gin-refs>div{padding-left:6px}
+.gin img{width:100%;border:1px solid var(--hairline);background:#fff}
+@media (min-width:981px){ .gin{gap:6px} .gin-refs>div{gap:6px} }
+.zoomopt{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:var(--s2)}
+.zoomopt .seg button{min-height:32px;padding:0 14px;font-size:.88rem}
+.zoomwrap{position:relative;min-width:720px}
+.scrollx.wide .zoomwrap img{min-width:0;width:100%}
+.hot{position:absolute;cursor:zoom-in;border-radius:6px}
+.hot:hover,.hot.on{box-shadow:0 0 0 2px var(--geometry)}
+.zpop{position:fixed;z-index:30;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--hairline);border-radius:12px;box-shadow:0 18px 50px rgba(20,19,24,.22);padding:10px;pointer-events:none}
+.zpop i{display:block;background-repeat:no-repeat;background-color:#fff}
+.zpop .zs{border:2px solid var(--geometry)}
+.zpop .zr{border:2px solid var(--style)}
+.zpop svg{width:26px;flex:none;color:var(--ink)}
+.ringdemo{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);gap:88px;align-items:center;max-width:1260px}
+.ring{position:relative;width:100%;aspect-ratio:1;width:95%;margin:4.5% 2.5%}
+.ring::before{content:"";position:absolute;inset:7%;border:1.5px dashed var(--hairline);border-radius:50%}
+.ring-center{position:absolute;left:33%;top:33%;width:34%;height:34%}
+.ring-center .res-tile{width:100%;height:100%;object-fit:contain;background:#fff;border-radius:14px;border:3px solid var(--style);box-shadow:0 12px 34px rgba(20,19,24,.14)}
+.ring-center .pip{position:absolute;z-index:2;left:-12%;top:-12%;width:37%;height:37%;object-fit:contain;background:#fff;border-radius:10px;border:2px solid var(--geometry);box-shadow:0 6px 18px rgba(20,19,24,.16)}
+.rchip{position:absolute;width:20%;aspect-ratio:1;margin:-10% 0 0 -10%;padding:0;border-radius:50%;transition:transform .18s}
+.rchip img{position:absolute;width:51%;height:51%;object-fit:cover;border-radius:50%;background:#fff;border:2px solid var(--hairline);display:block;transition:border-color .18s,box-shadow .18s}
+.rchip img:nth-child(1){left:24.5%;top:0}
+.rchip img:nth-child(2){left:0;top:45%}
+.rchip img:nth-child(3){left:49%;top:45%}
+.rchip:hover img{border-color:var(--style)}
+.rchip[aria-pressed="true"]{transform:scale(1.1);z-index:2}
+.rchip[aria-pressed="true"] img{border-color:var(--style);box-shadow:0 0 0 2px var(--style),0 8px 20px rgba(20,19,24,.2)}
+.ringhint{font-size:1.05rem;line-height:1.45;margin-bottom:var(--s3)}
+.ringside .strip{gap:8px}
+.ringside .pair{flex:0 0 86px}
+.ringside .rowlab{margin-bottom:10px}
+@media (max-width:820px){ .ringdemo{grid-template-columns:minmax(0,1fr);gap:var(--s3)} .ring{max-width:480px;margin-inline:auto} .ringside .pair{flex-basis:66px} }
+@media (prefers-reduced-motion:reduce){ .rchip,.rchip img{transition:none} }
+/* ring on the left, sketch grid on the right, using most of the page width */
+#explore .wrap{max-width:1380px}
+.ringdemo{display:grid;grid-template-columns:minmax(0,620px) minmax(0,1fr);gap:var(--s6);align-items:center;max-width:1300px}
+.ringside .rowlab{margin-bottom:10px}
+.ringside .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ringside .pair{padding:4px;border-radius:var(--r-sm)}
+.ringhint{margin:0 0 var(--s3);font-size:1.08rem}
+.ring{width:100%;max-width:620px}
+@media (max-width:980px){ .ringdemo{grid-template-columns:minmax(0,1fr);gap:var(--s3)} .ring{max-width:480px;margin-inline:auto} .ringside .strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px} }
+@media (min-width:981px){
+  .guide{grid-template-columns:minmax(0,480px) minmax(0,1fr);grid-template-areas:"map big" "map ctl";gap:var(--s4) var(--s8);align-items:center;max-width:1040px}
+  .guide>div:nth-child(1){grid-area:map}
+  .guide>div:nth-child(2){grid-area:big;justify-self:center;align-self:end;width:240px}
+  .guide>.gtext{grid-area:ctl;align-self:start}
+  .gmap{gap:6px}
+  .slider .top{font-size:1.1rem}
+  .ginputs{max-width:300px}
+}
+#explore,#method,#control,#gallery,#bibtex{padding-block:52px}
+#explore .head,#method .head,#control .head,#gallery .head{margin-bottom:var(--s4)}
+</style>
+
+<nav class="topnav" aria-label="Page sections"><div class="wrap">
+  <a class="mark" href="#top">Open-Form</a>
+  <div class="navlinks"><a href="#abstract">Abstract</a><a href="#explore">Explorer</a><a href="#method">Method</a><a href="#control">Control</a><a href="#gallery">Results</a><a href="#bibtex">BibTeX</a></div>
+</div></nav>
+<header id="top"><div class="wrap hero">
+ <div>
+  <p class="kicker">arXiv:2610.26820 &middot; 2026</p>
+  <div class="titlerow"><svg class="logo" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><path style="stroke:var(--style)" stroke-width="14" d="M12 46C15 26 24 24 32 31 M32 31C40 38 49 36 52 18 M32 31L43 48"/><path style="stroke:var(--geometry-ink)" stroke-width="2.2" d="M12 46C15 26 24 24 32 31 M32 31C40 38 49 36 52 18 M32 31L43 48"/><g fill="#fff" style="stroke:var(--geometry-ink)" stroke-width="2.2"><circle cx="12" cy="46" r="3.3"/><circle cx="32" cy="31" r="3.3"/><circle cx="52" cy="18" r="3.3"/><circle cx="43" cy="48" r="3.3"/></g></svg><h1><em>Open-Form</em><br><span class="nb">Geometric Style Transfer</span></h1></div>
+  <div class="authors">
+    <span>Adar Elad<sup>1</sup></span><span><a href="https://galmetzer.github.io/" target="_blank" rel="noopener">Gal Metzer</a><sup>1</sup></span><span><a href="https://omer11a.github.io/" target="_blank" rel="noopener">Omer Dahary</a><sup>1</sup></span><span><a href="https://deardeer.github.io/" target="_blank" rel="noopener">Min Lu</a><sup>2</sup></span><span><a href="https://danielcohenor.github.io/" target="_blank" rel="noopener">Daniel Cohen-Or</a><sup>1</sup></span>
+  </div>
+  <div class="affil"><span><sup>1</sup>Tel Aviv University</span><span><sup>2</sup>Shenzhen University</span></div>
+  <nav class="actions" aria-label="Paper links">
+    <a class="btn primary" href="https://arxiv.org/pdf/2610.26820"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Paper (PDF)</a>
+    <a class="btn" href="https://arxiv.org/abs/2610.26820"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4"/></svg>arXiv</a>
+    <span class="btn soon" aria-disabled="true"><img class="blogo" src="img/logo/github-mark.svg" width="18" height="18" alt="GitHub"><img class="blogo" src="img/logo/huggingface.svg" width="22" height="20" alt="Hugging Face">Code &amp; weights <span>coming soon</span></span>
+    <a class="btn" href="#bibtex">BibTeX</a>
+  </nav>
+ </div>
+ <figure class="hero-media">
+  <img src="img/fig/openform.gif" width="1500" height="600" alt="Animation: three source styles, a ribbon sculpture style, a brush-script font and an isometric block font, are applied one after another to the same six sketches of glyphs, a runner, a stick figure and a treble clef.">
+ </figure>
+</div></header>
+
+<main>
+<section id="tldr" class="tldr-sec"><div class="wrap">
+  <div class="tldrbox">
+    <h2>TL;DR</h2>
+    <p>Learn a <span class="sty">geometric design language</span> from a handful of example shapes, then render <span class="geo">any new sketch</span> in that style, even when the sketch comes from a completely different family of shapes than the examples.</p>
+  </div>
+</div></section>
+
+<section id="abstract"><div class="wrap">
+  <h2>Abstract</h2>
+  <p class="abs">A geometric style learned from one family of shapes is typically applied to new shapes from the same family. We consider a more challenging setting: learning the geometric design language of a stylized Latin alphabet and applying it to new forms, from Greek glyphs to entirely different structures such as human poses. We introduce Open-Form Geometric Style Transfer, where the forms to which a learned geometric style can be applied are not restricted to the shape family in which that style was observed. This setting is deceptively challenging: the difficulty is not merely learning a style, but learning the style without learning the shape family in which it was observed. We represent target forms by structural sketches and disentangle <span class="geo"><b>structural adherence</b></span> from <span class="sty"><b>style realization</b></span> using a Geometry LoRA and a style-specific LoRA. Critically, open-form transfer requires the Geometry LoRA to be universal. To achieve this, we devise a geometry-enrichment strategy that constructs a large and purposefully diverse collection of synthetic structural sketches spanning a broad range of unfamiliar geometries. Our experiments and ablations demonstrate the importance of both disentanglement and this universal geometry prior, enabling geometric styles learned from glyphs, pictograms, and other shape families to be transferred to substantially different, unseen forms.</p>
+</div></section>
+
+<section id="teaser"><div class="wrap">
+  <figure class="fig scrollx wide">
+    <img loading="lazy" src="img/fig/open.webp" width="2400" height="769" alt="Three font styles, each shown by the glyphs A, 4 and C on the left, applied to the same eight sketches along the top: crossed strokes, a symbol, a stick figure, an animal, an Om sign, a spiral, a loop and an aleph.">
+  </figure>
+  <p class="cap">Three font styles, applied to sketches they never saw.</p>
+</div></section>
+
+<section id="explore"><div class="wrap">
+  <div class="head">
+    <p class="kicker">01 &middot; Interactive</p>
+    <h2>Explore the results</h2>
+    <p class="lead">One sketch, drawn in every style. None of the sketches were seen when the style was learned.</p>
+  </div>
+  <div class="demo ringdemo">
+    <div class="ring" id="ring" role="group" aria-label="Styles">
+      <div class="ring-center">
+        <img class="sk-tile pip" id="bigsk" width="256" height="256" alt="">
+        <img class="res-tile" id="bigres" width="256" height="256" alt="">
+      </div>
+    </div>
+    <div class="ringside">
+      <p class="ringhint"><b class="sty">Move over a style</b> on the ring and the sketch is redrawn in it.</p>
+      <div class="rowlab"><p class="label geo" id="lab-sk"><b>Choose a sketch</b></p><p class="label" id="count"></p></div>
+      <div class="strip" id="strip" role="group" aria-labelledby="lab-sk"></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="method"><div class="wrap">
+  <div class="head">
+    <p class="kicker">02 &middot; Method</p>
+    <h2>How does it work?</h2>
+    <p class="lead">Two adapters on a frozen diffusion transformer, trained one after the other and applied together.</p>
+  </div>
+  <figure class="fig scrollx wide">
+    <img loading="lazy" src="img/fig/overview.webp" width="2400" height="754" alt="Method overview in four panels: the Geometry Enrichment Engine turns ordinary glyphs into enriched sketch-glyph pairs; the Universal Geometry LoRA is trained on them; a Style LoRA is trained on a few target style examples on top of the frozen UGL; at inference both are applied to an unseen sketch.">
+  </figure>
+  <p class="abs" style="margin-top:var(--s4)">A <span class="geo"><b>Universal Geometry LoRA</b></span> is trained once on a large corpus of unfamiliar synthetic geometries, built by our Geometry Enrichment Engine, and then frozen. It teaches the model to follow any structural sketch instead of recognizing a known shape. Each style then gets its own small <span class="sty"><b>Style LoRA</b></span>, trained on top of the frozen geometry prior from only a few examples. At inference the two are applied together to an unseen sketch.</p>
+</div></section>
+
+<section id="control"><div class="wrap">
+  <div class="head">
+    <p class="kicker">03 &middot; Control</p>
+    <h2>Two guidance scales</h2>
+    <p class="lead">Geometry and style guidance are set independently at inference.</p>
+  </div>
+  <div class="guide">
+    <div>
+      <p class="label" style="margin-bottom:8px">all 16 settings</p>
+      <div class="gmap" id="gmap" role="group" aria-label="Guidance grid"></div>
+      <div class="gin">
+        <div class="gin-sk"><p class="label geo">sketch</p><img loading="lazy" src="img/g/sketch.jpg" width="320" height="320" alt="Sketch of the digit 3"></div>
+        <div class="gin-refs"><p class="label sty">style references</p><div><img loading="lazy" src="img/g/ref_K.jpg" width="256" height="256" alt="Style reference, letter K"><img loading="lazy" src="img/g/ref_N.jpg" width="256" height="256" alt="Style reference, letter N"><img loading="lazy" src="img/g/ref_U0032.jpg" width="256" height="256" alt="Style reference, digit 2"></div></div>
+      </div>
+    </div>
+    <div>
+      <img class="gbig" id="gbig" width="240" height="240" alt="">
+    </div>
+    <div class="gtext">
+      <div class="slider">
+        <div class="top"><label for="gI" class="geo">Geometry adherence</label><output id="gIo" for="gI"></output></div>
+        <input id="gI" type="range" min="0" max="3" step="1" value="2">
+      </div>
+      <div class="slider">
+        <div class="top"><label for="gT" class="sty">Style adherence</label><output id="gTo" for="gT"></output></div>
+        <input id="gT" type="range" min="0" max="3" step="1" value="1">
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="gallery"><div class="wrap">
+  <div class="head">
+    <p class="kicker">04 &middot; More results</p>
+    <h2>Open-form results</h2>
+  </div>
+  <div class="stack">
+    <div>
+      <figure class="fig scrollx wide"><img loading="lazy" src="img/fig/ood.webp" width="2400" height="936" alt="A sculptural style, shown by two reference examples, applied to glyphs from other scripts, a bridge and free-form shapes; below, two pictogram styles and a second sculptural style applied to sketches such as a face, a leaf, a shoe and a fish."></figure>
+      <p class="cap">Sketches far from the shapes each style was learned from: other scripts, a bridge, a face, a shoe, a fish.</p>
+    </div>
+    <div>
+      <figure class="fig scrollx wide"><div class="zoomwrap" id="zoomwrap"><img loading="lazy" src="img/fig/more.webp" width="2400" height="3271" alt="Nine font and pictogram styles and two sculptural styles, each shown by three examples on the left, applied to unseen sketches shown above each result."></div></figure>
+    </div>
+  </div>
+</div></section>
+
+<section id="bibtex"><div class="wrap">
+  <p class="kicker">05 &middot; Cite</p>
+  <h2>BibTeX</h2>
+  <div class="bib">
+<pre id="bib">@article{elad2026openform,
+  title   = {Open-Form Geometric Style Transfer},
+  author  = {Elad, Adar and Metzer, Gal and Dahary, Omer and Lu, Min and Cohen-Or, Daniel},
+  journal = {arXiv preprint arXiv:2610.26820},
+  year    = {2026}
+}</pre>
+    <button class="btn" id="copy" type="button">Copy</button>
+  </div>
+</div></section>
+
+</main>
+
+<footer><div class="wrap">
+  <style>
+    .thanks{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:var(--s6);text-align:center}
+    .thanks img{width:104px;height:104px;mix-blend-mode:multiply}
+    .thanks p{margin:0;font-size:1.35rem;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+    .totop{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:9px 18px;border-radius:999px;border:1.5px solid var(--geometry);color:var(--geometry-ink);font-weight:600;font-size:.95rem;text-decoration:none;background:#fff}
+    .totop:hover,.totop:focus-visible{background:var(--geo-tint)}
+    .totop svg{width:14px;height:14px}
+  </style>
+  <div class="thanks">
+    <img src="img/y/r_candy_n_07.jpg" width="104" height="104" alt="A smiley sketch rendered in the brush-script style">
+    <p>Thanks for reading!</p>
+    <a class="totop" href="#top"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12V2M2.5 6.5 7 2l4.5 4.5"/></svg>Back to top</a>
+  </div>
+  Open-Form Geometric Style Transfer &middot; Tel Aviv University and Shenzhen University</div></footer>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function el(tag,attrs,kids){var e=document.createElement(tag);for(var k in attrs||{})e.setAttribute(k,attrs[k]);(kids||[]).forEach(function(c){e.appendChild(c)});return e}
+
+  /* ---------- explorer: a ring of styles around one sketch ---------- */
+  var DATA={"sk":[["p_000","img/x/sk_p_000.jpg","runner"],["p_001","img/x/sk_p_001.jpg","standing figure"],["p_002","img/x/sk_p_002.jpg","leaping figure"],["p_003","img/x/sk_p_003.jpg","stick figure with raised arms"],["p_012","img/x/sk_p_012.jpg","glyph or symbol"],["p_013","img/x/sk_p_013.jpg","glyph or symbol"],["p_014","img/x/sk_p_014.jpg","glyph or symbol"],["p_015","img/x/sk_p_015.jpg","glyph or symbol"],["p_016","img/x/sk_p_016.jpg","glyph or symbol"],["p_017","img/x/sk_p_017.jpg","glyph or symbol"],["p_100","img/x/sk_p_100.jpg","treble clef"],["c_c01_sk1","img/x/sk_c_c01_sk1.jpg","crossed strokes"],["c_c02_sk2","img/x/sk_c_c02_sk2.jpg","glyph or symbol"],["c_c04_sk6","img/x/sk_c_c04_sk6.jpg","stick figure"],["c_c05_sk7","img/x/sk_c_c05_sk7.jpg","animal"],["c_c09_sk11","img/x/sk_c_c09_sk11.jpg","Om sign"],["c_c10_sk12","img/x/sk_c_c10_sk12.jpg","spiral"],["c_c11_sk13","img/x/sk_c_c11_sk13.jpg","loop"],["c_c15_sk17","img/x/sk_c_c15_sk17.jpg","aleph"],["n_12","img/y/sk_n_12.jpg","sketch"],["n_06","img/y/sk_n_06.jpg","sketch"],["n_01","img/y/sk_n_01.jpg","sketch"],["n_07","img/y/sk_n_07.jpg","sketch"],["n_03","img/y/sk_n_03.jpg","sketch"],["n_10","img/y/sk_n_10.jpg","sketch"],["n_00","img/y/sk_n_00.jpg","sketch"],["n_02","img/y/sk_n_02.jpg","sketch"],["n_04","img/y/sk_n_04.jpg","sketch"],["n_05","img/y/sk_n_05.jpg","sketch"],["n_08","img/y/sk_n_08.jpg","sketch"],["n_09","img/y/sk_n_09.jpg","sketch"],["n_13","img/y/sk_n_13.jpg","sketch"],["n_15","img/y/sk_n_15.jpg","sketch"],["n_17","img/y/sk_n_17.jpg","sketch"],["n_18","img/y/sk_n_18.jpg","sketch"],["n_14","img/y/sk_n_14.jpg","sketch"],["n_16","img/y/sk_n_16.jpg","sketch"],["n_19","img/y/sk_n_19.jpg","sketch"],["n_22","img/y/sk_n_22.jpg","sketch"],["n_23","img/y/sk_n_23.jpg","sketch"],["n_25","img/y/sk_n_25.jpg","sketch"],["n_29","img/y/sk_n_29.jpg","sketch"],["n_11","img/y/sk_n_11.jpg","sketch"],["n_20","img/y/sk_n_20.jpg","sketch"],["n_21","img/y/sk_n_21.jpg","sketch"],["n_24","img/y/sk_n_24.jpg","sketch"],["n_26","img/y/sk_n_26.jpg","sketch"],["n_27","img/y/sk_n_27.jpg","sketch"],["n_28","img/y/sk_n_28.jpg","sketch"],["n_30","img/y/sk_n_30.jpg","sketch"],["n_31","img/y/sk_n_31.jpg","sketch"],["n_32","img/y/sk_n_32.jpg","sketch"],["n_33","img/y/sk_n_33.jpg","sketch"],["n_34","img/y/sk_n_34.jpg","sketch"],["n_35","img/y/sk_n_35.jpg","sketch"]],"st":[{"id":"leesan","name":"ribbon sculpture","refs":["img/x/ref_leesan_0.jpg","img/x/ref_leesan_1.jpg","img/x/ref_leesan_2.jpg"],"res":{"p_012":"img/x/leesan_012.jpg","p_013":"img/x/leesan_013.jpg","p_014":"img/x/leesan_014.jpg","p_015":"img/x/leesan_015.jpg","p_016":"img/x/leesan_016.jpg","p_000":"img/x/leesan_000.jpg","p_003":"img/x/leesan_003.jpg","p_100":"img/x/leesan_100.jpg","n_34":"img/y/r_leesan_n_34.jpg","n_13":"img/y/r_leesan_n_13.jpg","n_05":"img/y/r_leesan_n_05.jpg","n_06":"img/y/r_leesan_n_06.jpg","c_c09_sk11":"img/y/r_leesan_c_c09_sk11.jpg","n_35":"img/y/r_leesan_n_35.jpg","p_017":"img/y/r_leesan_p_017.jpg","n_18":"img/y/r_leesan_n_18.jpg"}},{"id":"candy","name":"brush-script font","refs":["img/x/ref_candy_0.jpg","img/x/ref_candy_1.jpg","img/x/ref_candy_2.jpg"],"res":{"p_012":"img/x/candy_012.jpg","p_013":"img/x/candy_013.jpg","p_014":"img/x/candy_014.jpg","p_015":"img/x/candy_015.jpg","p_016":"img/x/candy_016.jpg","p_000":"img/x/candy_000.jpg","p_003":"img/x/candy_003.jpg","p_100":"img/x/candy_100.jpg","n_09":"img/y/r_candy_n_09.jpg","c_c10_sk12":"img/y/r_candy_c_c10_sk12.jpg","c_c05_sk7":"img/y/r_candy_c_c05_sk7.jpg","n_08":"img/y/r_candy_n_08.jpg","n_03":"img/y/r_candy_n_03.jpg","n_17":"img/y/r_candy_n_17.jpg","n_05":"img/y/r_candy_n_05.jpg","n_10":"img/y/r_candy_n_10.jpg","n_06":"img/y/r_candy_n_06.jpg","n_18":"img/y/r_candy_n_18.jpg","c_c01_sk1":"img/y/r_candy_c_c01_sk1.jpg","n_07":"img/y/r_candy_n_07.jpg"}},{"id":"hookline","name":"outlined loop font","refs":["img/x/ref_hookline_0.jpg","img/x/ref_hookline_1.jpg","img/x/ref_hookline_2.jpg"],"res":{"p_000":"img/x/hookline_000.jpg","p_001":"img/x/hookline_001.jpg","p_002":"img/x/hookline_002.jpg","p_003":"img/x/hookline_003.jpg","p_012":"img/x/hookline_012.jpg","p_013":"img/x/hookline_013.jpg","p_014":"img/x/hookline_014.jpg","p_015":"img/x/hookline_015.jpg","p_017":"img/x/hookline_017.jpg"}},{"id":"rio","name":"blue sport pictograms","refs":["img/x/ref_rio_0.jpg","img/x/ref_rio_1.jpg","img/x/ref_rio_2.jpg"],"res":{"p_012":"img/x/rio_012.jpg","p_013":"img/x/rio_013.jpg","p_014":"img/x/rio_014.jpg","p_015":"img/x/rio_015.jpg","p_016":"img/x/rio_016.jpg","p_000":"img/x/rio_000.jpg","p_003":"img/x/rio_003.jpg","p_100":"img/x/rio_100.jpg","c_c01_sk1":"img/y/r_rio_c_c01_sk1.jpg","c_c02_sk2":"img/y/r_rio_c_c02_sk2.jpg","n_22":"img/y/r_rio_n_22.jpg","n_27":"img/y/r_rio_n_27.jpg","n_28":"img/y/r_rio_n_28.jpg","n_29":"img/y/r_rio_n_29.jpg","n_30":"img/y/r_rio_n_30.jpg","n_31":"img/y/r_rio_n_31.jpg","n_17":"img/y/r_rio_n_17.jpg","n_12":"img/y/r_rio_n_12.jpg","n_06":"img/y/r_rio_n_06.jpg","n_01":"img/y/r_rio_n_01.jpg"}},{"id":"garislengkung","name":"colour-block font","refs":["img/x/ref_garislengkung_0.jpg","img/x/ref_garislengkung_1.jpg","img/x/ref_garislengkung_2.jpg"],"res":{"p_000":"img/x/garislengkung_000.jpg","p_001":"img/x/garislengkung_001.jpg","p_002":"img/x/garislengkung_002.jpg","p_003":"img/x/garislengkung_003.jpg","p_012":"img/x/garislengkung_012.jpg","p_013":"img/x/garislengkung_013.jpg","p_014":"img/x/garislengkung_014.jpg","p_015":"img/x/garislengkung_015.jpg","p_017":"img/x/garislengkung_017.jpg"}},{"id":"harryp","name":"jagged display font","refs":["img/x/ref_harryp_0.jpg","img/x/ref_harryp_1.jpg","img/x/ref_harryp_2.jpg"],"res":{"c_c01_sk1":"img/x/harryp_c01_sk1.jpg","c_c02_sk2":"img/x/harryp_c02_sk2.jpg","c_c04_sk6":"img/x/harryp_c04_sk6.jpg","c_c05_sk7":"img/x/harryp_c05_sk7.jpg","c_c09_sk11":"img/x/harryp_c09_sk11.jpg","c_c10_sk12":"img/x/harryp_c10_sk12.jpg","c_c11_sk13":"img/x/harryp_c11_sk13.jpg","c_c15_sk17":"img/x/harryp_c15_sk17.jpg"}},{"id":"neo","name":"futuristic architecture","refs":["img/x/ref_neo_0.jpg","img/x/ref_neo_1.jpg","img/x/ref_neo_2.jpg"],"res":{"p_000":"img/x/neo_000.jpg","p_001":"img/x/neo_001.jpg","p_002":"img/x/neo_002.jpg","p_003":"img/x/neo_003.jpg","p_012":"img/x/neo_012.jpg","p_013":"img/x/neo_013.jpg","p_014":"img/x/neo_014.jpg","p_015":"img/x/neo_015.jpg","p_017":"img/x/neo_017.jpg"}},{"id":"funkyform","name":"isometric block font","refs":["img/x/ref_funkyform_0.jpg","img/x/ref_funkyform_1.jpg","img/x/ref_funkyform_2.jpg"],"res":{"p_012":"img/x/funkyform_012.jpg","p_013":"img/x/funkyform_013.jpg","p_014":"img/x/funkyform_014.jpg","p_015":"img/x/funkyform_015.jpg","p_016":"img/x/funkyform_016.jpg","p_000":"img/x/funkyform_000.jpg","p_003":"img/x/funkyform_003.jpg","p_100":"img/x/funkyform_100.jpg","n_01":"img/y/r_funkyform_n_01.jpg","n_14":"img/y/r_funkyform_n_14.jpg","n_12":"img/y/r_funkyform_n_12.jpg","n_15":"img/y/r_funkyform_n_15.jpg","n_04":"img/y/r_funkyform_n_04.jpg","n_07":"img/y/r_funkyform_n_07.jpg","c_c02_sk2":"img/y/r_funkyform_c_c02_sk2.jpg","p_017":"img/y/r_funkyform_p_017.jpg","c_c05_sk7":"img/y/r_funkyform_c_c05_sk7.jpg","n_16":"img/y/r_funkyform_n_16.jpg","n_10":"img/y/r_funkyform_n_10.jpg","c_c11_sk13":"img/y/r_funkyform_c_c11_sk13.jpg"}},{"id":"moxen","name":"blobby display font","refs":["img/x/ref_moxen_0.jpg","img/x/ref_moxen_1.jpg","img/x/ref_moxen_2.jpg"],"res":{"c_c01_sk1":"img/x/moxen_c01_sk1.jpg","c_c02_sk2":"img/x/moxen_c02_sk2.jpg","c_c04_sk6":"img/x/moxen_c04_sk6.jpg","c_c05_sk7":"img/x/moxen_c05_sk7.jpg","c_c09_sk11":"img/x/moxen_c09_sk11.jpg","c_c10_sk12":"img/x/moxen_c10_sk12.jpg","c_c11_sk13":"img/x/moxen_c11_sk13.jpg","c_c15_sk17":"img/x/moxen_c15_sk17.jpg"}},{"id":"guarda","name":"papercraft figures","refs":["img/x/ref_guarda_0.jpg","img/x/ref_guarda_1.jpg","img/x/ref_guarda_2.jpg"],"res":{"p_000":"img/x/guarda_000.jpg","p_001":"img/x/guarda_001.jpg","p_002":"img/x/guarda_002.jpg","p_003":"img/x/guarda_003.jpg","p_012":"img/x/guarda_012.jpg","p_013":"img/x/guarda_013.jpg","p_014":"img/x/guarda_014.jpg","p_015":"img/x/guarda_015.jpg","p_017":"img/x/guarda_017.jpg"}},{"id":"calder","name":"wire sculpture","refs":["img/x/ref_calder_0.jpg","img/x/ref_calder_1.jpg","img/x/ref_calder_2.jpg"],"res":{"p_000":"img/x/calder_000.jpg","p_001":"img/x/calder_001.jpg","p_002":"img/x/calder_002.jpg","p_003":"img/x/calder_003.jpg","p_012":"img/x/calder_012.jpg","p_013":"img/x/calder_013.jpg","p_014":"img/x/calder_014.jpg","p_015":"img/x/calder_015.jpg","p_017":"img/x/calder_017.jpg"}},{"id":"amoria","name":"high-contrast serif font","refs":["img/x/ref_amoria_0.jpg","img/x/ref_amoria_1.jpg","img/x/ref_amoria_2.jpg"],"res":{"c_c01_sk1":"img/x/amoria_c01_sk1.jpg","c_c02_sk2":"img/x/amoria_c02_sk2.jpg","c_c04_sk6":"img/x/amoria_c04_sk6.jpg","c_c05_sk7":"img/x/amoria_c05_sk7.jpg","c_c09_sk11":"img/x/amoria_c09_sk11.jpg","c_c10_sk12":"img/x/amoria_c10_sk12.jpg","c_c11_sk13":"img/x/amoria_c11_sk13.jpg","c_c15_sk17":"img/x/amoria_c15_sk17.jpg"}},{"id":"puffballoon","name":"chrome balloon font","refs":["img/y/ref_puffballoon_0.jpg","img/y/ref_puffballoon_1.jpg","img/y/ref_puffballoon_2.jpg"],"res":{"n_00":"img/y/r_puffballoon_n_00.jpg","n_01":"img/y/r_puffballoon_n_01.jpg","n_02":"img/y/r_puffballoon_n_02.jpg","n_03":"img/y/r_puffballoon_n_03.jpg","c_c02_sk2":"img/y/r_puffballoon_c_c02_sk2.jpg","n_04":"img/y/r_puffballoon_n_04.jpg","c_c05_sk7":"img/y/r_puffballoon_c_c05_sk7.jpg","c_c09_sk11":"img/y/r_puffballoon_c_c09_sk11.jpg","n_05":"img/y/r_puffballoon_n_05.jpg","c_c11_sk13":"img/y/r_puffballoon_c_c11_sk13.jpg","p_001":"img/y/r_puffballoon_p_001.jpg","n_06":"img/y/r_puffballoon_n_06.jpg"}},{"id":"clockforge","name":"segmented display font","refs":["img/y/ref_clockforge_0.jpg","img/y/ref_clockforge_1.jpg","img/y/ref_clockforge_2.jpg"],"res":{"n_03":"img/y/r_clockforge_n_03.jpg","c_c02_sk2":"img/y/r_clockforge_c_c02_sk2.jpg","c_c04_sk6":"img/y/r_clockforge_c_c04_sk6.jpg","n_07":"img/y/r_clockforge_n_07.jpg","n_08":"img/y/r_clockforge_n_08.jpg","n_09":"img/y/r_clockforge_n_09.jpg","n_10":"img/y/r_clockforge_n_10.jpg","n_00":"img/y/r_clockforge_n_00.jpg","n_11":"img/y/r_clockforge_n_11.jpg","n_12":"img/y/r_clockforge_n_12.jpg","n_13":"img/y/r_clockforge_n_13.jpg","n_06":"img/y/r_clockforge_n_06.jpg"}},{"id":"colortube","name":"colour-tube font","refs":["img/y/ref_colortube_0.jpg","img/y/ref_colortube_1.jpg","img/y/ref_colortube_2.jpg"],"res":{"n_07":"img/y/r_colortube_n_07.jpg","c_c09_sk11":"img/y/r_colortube_c_c09_sk11.jpg","n_17":"img/y/r_colortube_n_17.jpg","n_02":"img/y/r_colortube_n_02.jpg","n_16":"img/y/r_colortube_n_16.jpg","n_12":"img/y/r_colortube_n_12.jpg","n_00":"img/y/r_colortube_n_00.jpg","n_18":"img/y/r_colortube_n_18.jpg","c_c02_sk2":"img/y/r_colortube_c_c02_sk2.jpg","n_19":"img/y/r_colortube_n_19.jpg","n_04":"img/y/r_colortube_n_04.jpg","n_10":"img/y/r_colortube_n_10.jpg"}},{"id":"mrrobot","name":"inline block font","refs":["img/y/ref_mrrobot_0.jpg","img/y/ref_mrrobot_1.jpg","img/y/ref_mrrobot_2.jpg"],"res":{"n_02":"img/y/r_mrrobot_n_02.jpg","n_15":"img/y/r_mrrobot_n_15.jpg","n_09":"img/y/r_mrrobot_n_09.jpg","n_03":"img/y/r_mrrobot_n_03.jpg","n_20":"img/y/r_mrrobot_n_20.jpg","c_c10_sk12":"img/y/r_mrrobot_c_c10_sk12.jpg","n_14":"img/y/r_mrrobot_n_14.jpg","n_08":"img/y/r_mrrobot_n_08.jpg","n_12":"img/y/r_mrrobot_n_12.jpg","n_01":"img/y/r_mrrobot_n_01.jpg","n_06":"img/y/r_mrrobot_n_06.jpg","c_c04_sk6":"img/y/r_mrrobot_c_c04_sk6.jpg"}},{"id":"athens","name":"orange sport pictograms","refs":["img/y/ref_athens_0.jpg","img/y/ref_athens_1.jpg","img/y/ref_athens_2.jpg"],"res":{"p_017":"img/y/r_athens_p_017.jpg","n_07":"img/y/r_athens_n_07.jpg","n_21":"img/y/r_athens_n_21.jpg","n_22":"img/y/r_athens_n_22.jpg","n_23":"img/y/r_athens_n_23.jpg","n_24":"img/y/r_athens_n_24.jpg","n_25":"img/y/r_athens_n_25.jpg","n_26":"img/y/r_athens_n_26.jpg","n_12":"img/y/r_athens_n_12.jpg","p_015":"img/y/r_athens_p_015.jpg","p_013":"img/y/r_athens_p_013.jpg","p_012":"img/y/r_athens_p_012.jpg"}},{"id":"tokyo","name":"navy sport pictograms","refs":["img/y/ref_tokyo_0.jpg","img/y/ref_tokyo_1.jpg","img/y/ref_tokyo_2.jpg"],"res":{"c_c11_sk13":"img/y/r_tokyo_c_c11_sk13.jpg","n_19":"img/y/r_tokyo_n_19.jpg","c_c05_sk7":"img/y/r_tokyo_c_c05_sk7.jpg","n_23":"img/y/r_tokyo_n_23.jpg","n_32":"img/y/r_tokyo_n_32.jpg","n_25":"img/y/r_tokyo_n_25.jpg","n_29":"img/y/r_tokyo_n_29.jpg","n_33":"img/y/r_tokyo_n_33.jpg","p_001":"img/y/r_tokyo_p_000.jpg","p_013":"img/y/r_tokyo_p_013.jpg","p_014":"img/y/r_tokyo_p_014.jpg","p_015":"img/y/r_tokyo_p_015.jpg"}},{"id":"riya","name":"soft 3D forms","refs":["img/y/ref_riya_0.jpg","img/y/ref_riya_1.jpg","img/y/ref_riya_2.jpg"],"res":{"c_c04_sk6":"img/y/r_riya_c_c04_sk6.jpg","c_c15_sk17":"img/y/r_riya_c_c15_sk17.jpg","p_017":"img/y/r_riya_p_017.jpg","c_c01_sk1":"img/y/r_riya_c_c01_sk1.jpg","n_15":"img/y/r_riya_n_15.jpg","n_01":"img/y/r_riya_n_01.jpg","n_13":"img/y/r_riya_n_13.jpg","n_12":"img/y/r_riya_n_12.jpg","c_c05_sk7":"img/y/r_riya_c_c05_sk7.jpg","p_015":"img/y/r_riya_p_015.jpg"}}]};
+  /* keep only sketches that at least five styles were applied to */
+  var MIN=5;
+  DATA.sk=DATA.sk.filter(function(e){var n=0;DATA.st.forEach(function(t){if(t.res[e[0]])n++});return n>=MIN});
+  DATA.st=DATA.st.filter(function(t){return DATA.sk.some(function(e){return t.res[e[0]]})});
+  var SKS=DATA.sk, STYLES=DATA.st, cur={s:0,k:'p_000'}, chips=[], avail=[], pairs=[], timer=null;
+  function has(i){return !!STYLES[i].res[cur.k]}
+  function skOf(k){for(var i=0;i<SKS.length;i++)if(SKS[i][0]===k)return SKS[i]}
+  function stop(){if(timer){clearInterval(timer);timer=null}}
+  /* the ring only ever holds the styles that have a result for the current sketch */
+  function layout(){
+    chips.forEach(function(b){b.remove()}); chips=[]; avail=[];
+    for(var i=0;i<STYLES.length;i++)if(has(i))avail.push(i);
+    if(avail.indexOf(cur.s)<0)cur.s=avail[0];
+    /* style clusters as large as the ring allows without touching */
+    var R=43, W=Math.min(23, 2*Math.PI*R/avail.length-1.5);
+    avail.forEach(function(i,n){
+      var s=STYLES[i],a=(n*360/avail.length-90)*Math.PI/180;
+      var b=el('button',{'class':'rchip',type:'button','aria-pressed':'false','aria-label':'Style: '+s.name,title:s.name},
+        s.refs.map(function(r){return el('img',{src:r,alt:'',width:'64',height:'64'})}));
+      b.style.width=W+'%'; b.style.margin=(-W/2)+'% 0 0 '+(-W/2)+'%';
+      b.style.left=(50+R*Math.cos(a))+'%'; b.style.top=(50+R*Math.sin(a))+'%';
+      b.addEventListener('pointerenter',function(e){ if(e.pointerType==='mouse'){stop();cur.s=i;draw()} });
+      b.addEventListener('click',function(){stop();cur.s=i;draw()});
+      b.addEventListener('focus',function(){stop();cur.s=i;draw()});
+      $('ring').appendChild(b); chips.push(b); (new Image()).src=s.res[cur.k];
+    });
+    $('count').textContent=avail.length+(avail.length===1?' style':' styles');
+  }
+  SKS.forEach(function(e){
+    var b=el('button',{'class':'pair',type:'button','aria-pressed':'false','aria-label':'Sketch: '+e[2]},[el('img',{loading:'lazy',src:e[1],alt:'',width:'88',height:'88'})]);
+    b.addEventListener('click',function(){ stop(); cur.k=e[0]; layout(); draw(); });
+    $('strip').appendChild(b); pairs.push(b);
+  });
+  function draw(){
+    var s=STYLES[cur.s],k=skOf(cur.k);
+    chips.forEach(function(b,n){b.setAttribute('aria-pressed',String(avail[n]===cur.s))});
+    pairs.forEach(function(b,i){b.setAttribute('aria-pressed',String(SKS[i][0]===cur.k))});
+    $('bigsk').src=k[1]; $('bigsk').alt='Sketch: '+k[2];
+    $('bigres').src=s.res[cur.k]; $('bigres').alt='Result: '+k[2]+' in the '+s.name+' style';
+  }
+  layout(); draw();
+  if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){
+    timer=setInterval(function(){ cur.s=avail[(avail.indexOf(cur.s)+1)%avail.length]; draw(); },1700);
+  }
+
+  /* ---------- guidance ---------- */
+  var SI=['0','1','6','8'], ST=['2','3','4','6'];
+  var GN=['With no sketch guidance the sketch is effectively ignored. Raising the style scale strengthens the style but does not recover the geometry of a \u201c3\u201d.',
+          'A coherent letterform emerges, but with incorrect geometry, and strong style guidance can distort its shape further.',
+          'The best balance: the correct \u201c3\u201d, with the inflated volume and warm gradient of the exemplars. This is the regime of our operating point.',
+          'Strong sketch guidance reliably preserves the geometry but weakens the appearance. Raising the style scale restores the red tubular style, though gradients and translucency stay muted.'];
+  var gcells=[];
+  for(var r=0;r<4;r++)for(var c=0;c<4;c++)(function(r,c){
+    var b=el('button',{type:'button','aria-pressed':'false','aria-label':'Geometry scale '+SI[r]+', style scale '+ST[c]},[el('img',{loading:'lazy',src:'img/g/c_'+r+'_'+c+'.jpg',alt:'',width:"217",height:"217"})]);
+    b.addEventListener('click',function(){$('gI').value=r;$('gT').value=c;gdraw()});
+    $('gmap').appendChild(b); gcells.push(b);
+  })(r,c);
+  function gdraw(){
+    var r=+$('gI').value,c=+$('gT').value;
+    $('gbig').src='img/g/c_'+r+'_'+c+'.jpg'; $('gbig').alt='Output at geometry scale '+SI[r]+' and style scale '+ST[c];
+    $('gIo').textContent='s_I = '+SI[r]; $('gTo').textContent='s_T = '+ST[c];
+    gcells.forEach(function(b,i){b.setAttribute('aria-pressed',i===r*4+c)});
+  }
+  $('gI').addEventListener('input',gdraw); $('gT').addEventListener('input',gdraw); gdraw();
+
+  /* ---------- zoom on the results grid ---------- */
+  (function(){
+    var W=4163,H=5673,Y0=4485,TOPS=[0,499,997,1496,1994,2492,2991,3489,3988],SC=0.8,wrap=$('zoomwrap'),pop=null,full='img/fig/more_full.webp',loaded=false,cur=null,HOT=[];
+    /* each entry: hotspot x,y,w,h then crop x,y,w,h, all in full-image pixels */
+    for(var r=0;r<9;r++)for(var k=0;k<12;k++){var cx=1044+269.5*k,t=TOPS[r];HOT.push([cx-135,t,270,478,cx-135,t+168,270,306])}
+    for(var k2=0;k2<10;k2++){var c2=1198.5+310*k2;HOT.push([c2-155,Y0,310,507,c2-155,Y0+194,310,313])}
+    HOT.push([1043,Y0+573,621,506,1043,Y0+767,621,312]);
+    for(var k3=2;k3<10;k3++){var c3=1198.5+310*k3;HOT.push([c3-155,Y0+573,310,506,c3-155,Y0+767,310,312])}
+    function show(h,e){
+      if(!loaded){(new Image()).src=full;loaded=true}
+      hide(); cur=h; h.classList.add('on');
+      var d=HOT[+h.getAttribute('data-i')],i=el('i',{'class':'zr'});
+      i.style.width=Math.round(d[6]*SC)+'px';i.style.height=Math.round(d[7]*SC)+'px';i.style.backgroundImage='url('+full+')';
+      i.style.backgroundSize=Math.round(W*SC)+'px '+Math.round(H*SC)+'px';i.style.backgroundPosition=(-Math.round(d[4]*SC))+'px '+(-Math.round(d[5]*SC))+'px';
+      pop=el('div',{'class':'zpop'},[i]); document.body.appendChild(pop); move(e);
+    }
+    function move(e){ if(!pop)return; var pw=pop.offsetWidth,ph=pop.offsetHeight,x=e.clientX+22,y=e.clientY-ph/2;
+      if(x+pw>innerWidth-8)x=e.clientX-22-pw; if(x<8)x=8; y=Math.max(8,Math.min(innerHeight-ph-8,y)); pop.style.left=x+'px'; pop.style.top=y+'px' }
+    function hide(){ if(pop){pop.remove();pop=null} if(cur){cur.classList.remove('on');cur=null} }
+    HOT.forEach(function(d,n){var h=el('div',{'class':'hot','data-i':n});
+      h.style.left=(d[0]/W*100)+'%';h.style.top=(d[1]/H*100)+'%';h.style.width=(d[2]/W*100)+'%';h.style.height=(d[3]/H*100)+'%';wrap.appendChild(h)});
+    wrap.addEventListener('pointerover',function(e){var h=e.target.closest('.hot');if(h&&e.pointerType!=='touch'&&h!==cur)show(h,e)});
+    wrap.addEventListener('pointermove',function(e){if(e.pointerType!=='touch')move(e)});
+    wrap.addEventListener('pointerleave',function(e){if(e.pointerType!=='touch')hide()});
+    wrap.addEventListener('click',function(e){var h=e.target.closest('.hot');if(!h)return;if(cur===h){hide()}else{show(h,e)}e.stopPropagation()});
+    var touch=false; addEventListener('pointerdown',function(e){touch=e.pointerType==='touch'},true);
+    document.addEventListener('click',hide); addEventListener('scroll',function(){if(touch)hide()},{passive:true});
+  })();
+
+  /* ---------- copy ---------- */
+  $('copy').addEventListener('click',function(){
+    var t=$('bib').textContent,btn=this;
+    function done(){btn.textContent='Copied';setTimeout(function(){btn.textContent='Copy'},1600)}
+    function sel(){var r=document.createRange();r.selectNodeContents($('bib'));var s=getSelection();s.removeAllRanges();s.addRange(r);btn.textContent='Selected, press copy'}
+    try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
+  });
+})();
+</script>
+
+</body>
+</html>
