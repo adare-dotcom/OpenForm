@@ -359,6 +359,8 @@ header .wrap{max-width:1800px}
 }
 #explore,#method,#control,#gallery,#bibtex{padding-block:52px}
 #explore .head,#method .head,#control .head,#gallery .head{margin-bottom:var(--s4)}
+/* the method figure is dense: let it break out of the text column, up to its native width */
+#method figure.fig{position:relative;left:50%;transform:translateX(-50%);width:min(1448px,calc(100vw - 32px));padding:clamp(8px,1.4vw,24px)}
 </style>
 
 <nav class="topnav" aria-label="Page sections"><div class="wrap">
@@ -433,9 +435,10 @@ header .wrap{max-width:1800px}
     <p class="lead">Two adapters on a frozen diffusion transformer, trained one after the other and applied together.</p>
   </div>
   <figure class="fig scrollx wide">
-    <img loading="lazy" src="img/fig/overview.webp" width="2400" height="754" alt="Method overview in four panels: the Geometry Enrichment Engine turns ordinary glyphs into enriched sketch-glyph pairs; the Universal Geometry LoRA is trained on them; a Style LoRA is trained on a few target style examples on top of the frozen UGL; at inference both are applied to an unseen sketch.">
+    <img loading="lazy" src="img/fig/overview.webp" width="2800" height="1176" alt="Method overview in four panels: the Geometry Enrichment Engine merges and edits glyphs from two fonts with the same recipe to make enriched sketch-glyph pairs; the Universal Geometry LoRA is trained once on these pairs; a Style LoRA is then trained per style on a few style exemplars, reinforced with GEE pairs; at inference both LoRAs are applied to an unseen sketch.">
   </figure>
-  <p class="abs" style="margin-top:var(--s4)">A <span class="geo"><b>Universal Geometry LoRA</b></span> is trained once on a large corpus of unfamiliar synthetic geometries, built by our Geometry Enrichment Engine, and then frozen. It teaches the model to follow any structural sketch instead of recognizing a known shape. Each style then gets its own small <span class="sty"><b>Style LoRA</b></span>, trained on top of the frozen geometry prior from only a few examples. At inference the two are applied together to an unseen sketch.</p>
+  <p class="abs" style="margin-top:var(--s4)">Fonts are a natural place to start: they come in a huge variety of styles, and their native SVG form allows truly geometric edits. Used as they are, though, they cover a narrow vocabulary of structures, and each glyph’s shape still carries the style of its font. Our <span class="geo"><b>Geometry Enrichment Engine (GEE)</b></span> addresses both. It represents each glyph as a graph of its strokes and applies random sequences of two structural edits, removing a component and merging two glyphs, to build coherent but unfamiliar shapes. Each sequence is recorded as a font-independent recipe, so the same construction can be replayed in another font. Pairing the sketch from one font with the target from another gives sketch–glyph pairs that share their structure but differ in style, so the model learns to follow the geometry rather than the font.</p>
+  <p class="abs">A <span class="geo"><b>Universal Geometry LoRA</b></span> is trained once on a large corpus of unfamiliar synthetic geometries, built by GEE, and then frozen. It teaches the model to follow any structural sketch instead of recognizing a known shape. Each style then gets its own small <span class="sty"><b>Style LoRA</b></span>, trained on top of the frozen geometry prior from only a few examples. At inference the two are applied together to an unseen sketch.</p>
 </div></section>
 
 <section id="control"><div class="wrap">
